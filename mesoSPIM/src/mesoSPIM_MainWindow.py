@@ -762,11 +762,9 @@ class mesoSPIM_MainWindow(QtWidgets.QMainWindow):
             self.ETL_L_offset_backup = self.LeftETLOffsetSpinBox.value()
             #For consistency, we will approach the ETL offset from the high
             #voltage side by approach_dV
-            approach_dV = self.ETL_L_offset_backup
+            approach_dV = self.ETL_L_amp_backup
             #Check we won't be outside the specified range
-            if self.ETL_L_offset_backup + approach_dV <= 5:
-                approach_dV = self.ETL_L_offset_backup
-            else:
+            if self.ETL_L_offset_backup + approach_dV > 5:
                 approach_dV = 5 - self.ETL_L_offset_backup
             
             self.LeftETLAmplitudeSpinBox.setValue(0)

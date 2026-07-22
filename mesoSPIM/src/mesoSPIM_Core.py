@@ -801,7 +801,12 @@ class mesoSPIM_Core(QtCore.QObject):
         self.sig_state_request.emit({'etl_l_offset' : acq['etl_l_offset']})
         self.f_steps,self.z_steps = acq.get_f_and_z_steps()
 
+        
+        self.serial_worker.stage.enable_ttl_motion(False)
+        time.sleep(0.3)
         if self.TTL_mode_enabled_in_cfg is True:
+            
+            time.sleep(0.3)
             first_nonzero_z = self.z_steps[np.flatnonzero(self.z_steps)[0]] if len(np.flatnonzero(self.z_steps)) > 0 else 0
             first_nonzero_f = self.f_steps[np.flatnonzero(self.f_steps)[0]] if len(np.flatnonzero(self.f_steps)) > 0 else 0
 
@@ -818,13 +823,16 @@ class mesoSPIM_Core(QtCore.QObject):
         #TODO replace with first_nonzero if in TTL
         self.abs_z_positions = [abs_pos_start['z_pos']]
         self.abs_f_positions = [abs_pos_start['f_pos']]
+        self.abs_x_position = abs_pos_start["x_pos"]
+        self.abs_y_position = abs_pos_start["y_pos"]
+        self.abs_theta_pos = abs_pos_start["theta_pos"]
         for i in range(0,len(self.f_steps)-1):
             self.abs_z_positions.append(self.abs_z_positions[-1]+self.z_steps[i])
             self.abs_f_positions.append(self.abs_f_positions[-1]+self.f_steps[i])
 
         self.sig_status_message.emit('Preparing camera: Allocating memory')
         self.sig_prepare_image_series.emit(acq, acq_list) # signal to the Camera
-        self.image_writer.prepare_acquisition(acq, acq_list,self.abs_f_positions,self.abs_z_positions)
+        self.image_writer.prepare_acquisition(acq, acq_list,self.abs_f_positions,self.abs_z_positions,self.abs_x_position,self.abs_y_position,self.abs_theta_pos)
         self.prepare_image_series()
         self.sig_write_metadata.emit(acq, acq_list)
 
