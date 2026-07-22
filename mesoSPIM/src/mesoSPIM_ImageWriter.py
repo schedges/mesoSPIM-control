@@ -63,7 +63,7 @@ class mesoSPIM_ImageWriter(QtCore.QObject):
             logger.info(msg)
             print(msg)
 
-    def prepare_acquisition(self, acq, acq_list,abs_f_pos,abs_z_pos):
+    def prepare_acquisition(self, acq, acq_list,abs_f_pos,abs_z_pos,abs_x_pos,abs_y_pos,abs_theta_pos):
         #self.frame_queue.clear()
         #self.timestamp_queue.clear()
 
@@ -87,6 +87,9 @@ class mesoSPIM_ImageWriter(QtCore.QObject):
 
         self.abs_f_pos = abs_f_pos
         self.abs_z_pos = abs_z_pos
+        self.abs_x_pos = abs_x_pos
+        self.abs_y_pos = abs_y_pos
+        self.abs_theta_pos = abs_theta_pos
 
         self.max_frame = acq.get_image_count()
         if self.file_extension == ".h5":
@@ -259,10 +262,10 @@ class mesoSPIM_ImageWriter(QtCore.QObject):
             writer["images"][i,:,:] = image
 
             imgmeta = writer["image_metadata"]
-            imgmeta["x"][i] = acq["x_pos"]
-            imgmeta["y"][i] = acq["y_pos"]
+            imgmeta["x"][i] = self.abs_x_pos
+            imgmeta["y"][i] = self.abs_y_pos
             imgmeta["z"][i] = self.abs_z_pos[self.cur_image_counter]
-            imgmeta["theta"][i] = acq["rot"]
+            imgmeta["theta"][i] = self.abs_theta_pos
             imgmeta["f"][i] = self.abs_f_pos[self.cur_image_counter]
             imgmeta["timestamp"][i] = timestamp
 
