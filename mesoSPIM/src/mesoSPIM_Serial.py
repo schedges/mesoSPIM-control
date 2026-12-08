@@ -13,7 +13,7 @@ from PyQt5.QtCore import Qt
 from .devices.filter_wheels.mesoSPIM_FilterWheel import mesoSPIM_DemoFilterWheel, DynamixelFilterWheel, LudlFilterWheel
 from .devices.filter_wheels.mesoSPIM_FilterWheel import ZwoFilterWheel, SutterLambda10BFilterWheel
 from .mesoSPIM_Zoom import DynamixelZoom, DemoZoom, MitutoyoZoom
-from .mesoSPIM_Stages import mesoSPIM_PI_1toN, mesoSPIM_PI_NtoN, mesoSPIM_ASI_Tiger_Stage, mesoSPIM_ASI_MS2000_Stage, mesoSPIM_DemoStage, mesoSPIM_PI_rotz_and_Galil_xyf_Stages
+from .mesoSPIM_Stages import mesoSPIM_ASI_Tiger_Stage, mesoSPIM_DemoStage
 from .utils.utility_functions import log_cpu_core
 
 logger = logging.getLogger(__name__)
@@ -69,26 +69,8 @@ class mesoSPIM_Serial(QtCore.QObject):
             raise ValueError(f"Zoom type unknown: {self.cfg.zoom_parameters['zoom_type']}")
 
         ''' Attaching the stage '''
-        if self.cfg.stage_parameters['stage_type'] in {'PI', 'PI_1controllerNstages'}:
-            self.stage = mesoSPIM_PI_1toN(self)
-        elif self.cfg.stage_parameters['stage_type'] == 'PI_NcontrollersNstages':
-            self.stage = mesoSPIM_PI_NtoN(self)
-        # elif self.cfg.stage_parameters['stage_type'] == 'GalilStage':
-        #     self.stage = mesoSPIM_GalilStages(self)
-        # elif self.cfg.stage_parameters['stage_type'] == 'PI_rot_and_Galil_xyzf':
-        #     self.stage = mesoSPIM_PI_rot_and_Galil_xyzf_Stages(self)
-        # elif self.cfg.stage_parameters['stage_type'] == 'PI_f_rot_and_Galil_xyz':
-        #     self.stage = mesoSPIM_PI_f_rot_and_Galil_xyz_Stages(self)
-        elif self.cfg.stage_parameters['stage_type'] == 'PI_rotz_and_Galil_xyf':
-            self.stage = mesoSPIM_PI_rotz_and_Galil_xyf_Stages(self)
-        # elif self.cfg.stage_parameters['stage_type'] == 'PI_rotzf_and_Galil_xy':
-        #     self.stage = mesoSPIM_PI_rotzf_and_Galil_xy_Stages(self)
-        elif self.cfg.stage_parameters['stage_type'] == 'TigerASI':
+        if self.cfg.stage_parameters['stage_type'] == 'TigerASI':
             self.stage = mesoSPIM_ASI_Tiger_Stage(self)
-            self.stage.sig_pause.connect(self.pause)
-            self.parent.sig_progress.connect(self.stage.log_slice)
-        elif self.cfg.stage_parameters['stage_type'] == 'MS2000ASI':
-            self.stage = mesoSPIM_ASI_MS2000_Stage(self)
             self.stage.sig_pause.connect(self.pause)
             self.parent.sig_progress.connect(self.stage.log_slice)
         elif self.cfg.stage_parameters['stage_type'] == 'DemoStage':

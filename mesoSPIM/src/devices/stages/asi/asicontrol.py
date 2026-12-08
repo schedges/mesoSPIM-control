@@ -169,6 +169,7 @@ class StageControlASITiger(QtCore.QObject):
                 command_string = command_string + ' ' + axis + '=' + str(motion_dict[axis]*self.encoder_conversion[axis])
         if command_string != 'R':
             command_string += '\r'
+            print(command_string)
             self._send_command(command_string.encode('ascii'))
         
     def move_absolute(self, motion_dict):
@@ -186,6 +187,7 @@ class StageControlASITiger(QtCore.QObject):
                 
         if command_string != 'M':
             command_string += '\r'
+            print(command_string)
             self._send_command(command_string.encode('ascii'))
 
     def enable_ttl_mode(self, card_ids, bool):
