@@ -871,9 +871,11 @@ class mesoSPIM_Core(QtCore.QObject):
                             
                 ''' Get the current correct f_step and z step '''
                 if self.TTL_mode_enabled_in_cfg is False:
-                    move_dict = {"x_rel":0,"y_rel":0,"z_rel":self.z_steps[i],"f_rel":self.f_steps[i],"theta_rel":0}
-                    logger.debug(f'move_dict: {move_dict}')
-                    self.move_relative(move_dict)
+                    #Move to the next image's absolute position so per-move rounding doesn't accumulate
+                    if i < steps-1:
+                        move_dict = {"z_abs":self.abs_z_positions[i+1],"f_abs":self.abs_f_positions[i+1]}
+                        logger.debug(f'move_dict: {move_dict}')
+                        self.move_absolute(move_dict, wait_until_done=True, use_internal_position=False)
 
                 ''' The pauseflag allows:
                     - pausing running acquisitions

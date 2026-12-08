@@ -144,7 +144,7 @@ pixelsize = {
             '10x' : 0.46
             } 
       
-scale_galvo_amp_with_zoom = True 
+scale_galvo_amp_with_zoom = False 
 
 ####################################
 ## CALCULATE UNIFORM ILLUMINATION ##
