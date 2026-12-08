@@ -1,0 +1,650 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mesoSPIM.src.mesoSPIM_Stages &mdash; mesoSPIM Control 1.11.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=c8897f99"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            mesoSPIM Control
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../getting_started.html">Getting started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/modules.html">mesoSPIM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../contributing.html">Contributing</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">mesoSPIM Control</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">mesoSPIM.src.mesoSPIM_Stages</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for mesoSPIM.src.mesoSPIM_Stages</h1><div class="highlight"><pre>
+<span></span><span class="sd">'''</span>
+<span class="sd">mesoSPIM Stage classes</span>
+<span class="sd">======================</span>
+<span class="sd">'''</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PyQt5</span><span class="w"> </span><span class="kn">import</span> <span class="n">QtCore</span>
+<span class="c1">#from .mesoSPIM_State import mesoSPIM_StateSingleton</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="mesoSPIM_Stage">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_Stage">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">mesoSPIM_Stage</span><span class="p">(</span><span class="n">QtCore</span><span class="o">.</span><span class="n">QObject</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">'''</span>
+<span class="sd">    DemoStage for a mesoSPIM microscope</span>
+
+<span class="sd">    It is expected that the parent class has the following signals:</span>
+<span class="sd">        sig_move_relative = pyqtSignal(dict)</span>
+<span class="sd">        sig_move_relative_and_wait_until_done = pyqtSignal(dict)</span>
+<span class="sd">        sig_move_absolute = pyqtSignal(dict)</span>
+<span class="sd">        sig_move_absolute_and_wait_until_done = pyqtSignal(dict)</span>
+<span class="sd">        sig_zero = pyqtSignal(list)</span>
+<span class="sd">        sig_unzero = pyqtSignal(list)</span>
+<span class="sd">        sig_stop_movement = pyqtSignal()</span>
+
+<span class="sd">    Also contains a QTimer that regularily sends position updates, e.g</span>
+<span class="sd">    during the execution of movements.</span>
+<span class="sd">    '''</span>
+
+    <span class="n">sig_position</span> <span class="o">=</span> <span class="n">QtCore</span><span class="o">.</span><span class="n">pyqtSignal</span><span class="p">(</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">sig_status_message</span> <span class="o">=</span> <span class="n">QtCore</span><span class="o">.</span><span class="n">pyqtSignal</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+    <span class="n">sig_pause</span> <span class="o">=</span> <span class="n">QtCore</span><span class="o">.</span><span class="n">pyqtSignal</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parent</span> <span class="o">=</span> <span class="n">parent</span> <span class="c1"># </span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span> <span class="o">=</span> <span class="n">parent</span><span class="o">.</span><span class="n">cfg</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">state</span> <span class="c1"># the mesoSPIM_StateSingleton() instance</span>
+
+<span class="w">        </span><span class="sd">''' The movement signals are emitted by the mesoSPIM_Core, which in turn</span>
+<span class="sd">        instantiates the mesoSPIM_Serial object, both (must be) running in the same Core thread.</span>
+
+<span class="sd">        Therefore, the signals are emitted by the parent of the parent, which</span>
+<span class="sd">        is slightly confusing and dirty.</span>
+<span class="sd">        '''</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">sig_stop_movement</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">sig_zero_axes</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">zero_axes</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">sig_unzero_axes</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unzero_axes</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">sig_load_sample</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">load_sample</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">sig_unload_sample</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unload_sample</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">sig_center_sample</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">center_sample</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">pos_timer</span> <span class="o">=</span> <span class="n">QtCore</span><span class="o">.</span><span class="n">QTimer</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pos_timer</span><span class="o">.</span><span class="n">timeout</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">report_position</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pos_timer</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span> <span class="c1"># previously 50, which is unnecessary fast</span>
+
+<span class="w">        </span><span class="sd">'''Initial setting of all positions</span>
+
+<span class="sd">        self.x_pos, self.y_pos etc are the true axis positions, no matter whether</span>
+<span class="sd">        the stages are zeroed or not.</span>
+<span class="sd">        '''</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span> <span class="o">=</span> <span class="mi">2500</span> <span class="c1"># for testing purposes</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span> <span class="o">=</span> <span class="mi">0</span>
+
+<span class="w">        </span><span class="sd">'''Internal (software) positions'''</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos</span> <span class="o">=</span> <span class="mi">0</span>
+
+<span class="w">        </span><span class="sd">'''Create offsets</span>
+
+<span class="sd">        It should be:</span>
+
+<span class="sd">        int_x_pos = x_pos + int_x_pos_offset</span>
+<span class="sd">        self.int_x_pos = self.x_pos + self.int_x_pos_offset</span>
+
+<span class="sd">        OR</span>
+
+<span class="sd">        x_pos = int_x_pos - int_x_pos_offset</span>
+<span class="sd">        self.x_pos = self.int_x_pos - self.int_x_pos_offset</span>
+
+<span class="sd">        '''</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos_offset</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos_offset</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos_offset</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos_offset</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos_offset</span> <span class="o">=</span> <span class="mi">0</span>
+
+<span class="w">        </span><span class="sd">'''</span>
+<span class="sd">        Setting movement limits: currently hardcoded</span>
+
+<span class="sd">        Open question: Should these be in mm or microns?</span>
+<span class="sd">        Answer: Microns for now....</span>
+<span class="sd">        '''</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">x_max</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'x_max'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">x_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'x_min'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">y_max</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'y_max'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">y_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'y_min'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">z_max</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'z_max'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">z_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'z_min'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">f_max</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'f_max'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">f_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'f_min'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">theta_max</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'theta_max'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">theta_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'theta_min'</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">deprecated_param</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'x_rot_position'</span><span class="p">,</span> <span class="s1">'y_rot_position'</span><span class="p">,</span> <span class="s1">'z_rot_position'</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">deprecated_param</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: '</span><span class="si">{</span><span class="n">deprecated_param</span><span class="si">}</span><span class="s2">' in 'stage_parameters' dictionary is deprecated and ignored. "</span>
+                      <span class="sa">f</span><span class="s2">"Update your config file to suppress these messages."</span><span class="p">)</span>
+
+<div class="viewcode-block" id="mesoSPIM_Stage.create_position_dict">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_Stage.create_position_dict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">create_position_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">position_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'x_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span><span class="p">,</span>
+                              <span class="s1">'y_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span><span class="p">,</span>
+                              <span class="s1">'z_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span><span class="p">,</span>
+                              <span class="s1">'f_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span><span class="p">,</span>
+                              <span class="s1">'theta_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span><span class="p">,</span>
+                              <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">[</span><span class="s1">'position_absolute'</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">position_dict</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_Stage.create_internal_position_dict">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_Stage.create_internal_position_dict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">create_internal_position_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_position_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'x_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos</span><span class="p">,</span>
+                                  <span class="s1">'y_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos</span><span class="p">,</span>
+                                  <span class="s1">'z_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos</span><span class="p">,</span>
+                                  <span class="s1">'f_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos</span><span class="p">,</span>
+                                  <span class="s1">'theta_pos'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos</span><span class="p">,</span>
+                                  <span class="p">}</span></div>
+
+
+    <span class="nd">@QtCore</span><span class="o">.</span><span class="n">pyqtSlot</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">report_position</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">create_position_dict</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos_offset</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos_offset</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos_offset</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos_offset</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos_offset</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">create_internal_position_dict</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">[</span><span class="s1">'position'</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_position_dict</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sig_position</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">int_position_dict</span><span class="p">)</span>
+
+    <span class="nd">@QtCore</span><span class="o">.</span><span class="n">pyqtSlot</span><span class="p">(</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_relative</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sdict</span><span class="p">,</span> <span class="n">wait_until_done</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="k">if</span> <span class="s1">'x_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span> <span class="o">+</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'x_rel'</span><span class="p">]</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: x_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'y_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">+</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'y_rel'</span><span class="p">]</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: y_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'z_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span> <span class="o">+</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'z_rel'</span><span class="p">]</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: z_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'theta_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span> <span class="o">+</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'theta_rel'</span><span class="p">]</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: theta_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'f_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span> <span class="o">+</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'f_rel'</span><span class="p">]</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: f_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">wait_until_done</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">[</span><span class="s1">'moving_to_target'</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.1</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">report_position</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">[</span><span class="s1">'moving_to_target'</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="nd">@QtCore</span><span class="o">.</span><span class="n">pyqtSlot</span><span class="p">(</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_absolute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">wait_until_done</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">use_internal_position</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">use_internal_position</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">x_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos_offset</span>
+            <span class="n">y_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos_offset</span>
+            <span class="n">z_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos_offset</span>
+            <span class="n">f_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos_offset</span>
+            <span class="n">theta_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos_offset</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">x_offset</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">y_offset</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">z_offset</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">f_offset</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">theta_offset</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="s1">'x_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">x_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'x_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">x_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span> <span class="o">=</span> <span class="n">x_abs</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: x_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'y_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">y_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'y_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">y_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">=</span> <span class="n">y_abs</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: y_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'z_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">z_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'z_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">z_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span> <span class="o">=</span> <span class="n">z_abs</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: z_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'f_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">f_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'f_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">f_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span> <span class="o">=</span> <span class="n">f_abs</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_min</span> <span class="o">&lt;</span> <span class="n">f_abs</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_max</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">'Moving to f_abs: </span><span class="si">%s</span><span class="s1">'</span> <span class="o">%</span> <span class="n">f_abs</span><span class="p">)</span>
+                <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.2</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">' f_abs=</span><span class="si">{</span><span class="n">f_abs</span><span class="si">}</span><span class="s1"> absolute movement stopped: F motion limits (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">f_min</span><span class="si">}</span><span class="s1">,</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">f_max</span><span class="si">}</span><span class="s1">) would be reached!'</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">sig_status_message</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'theta_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">theta_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'theta_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">theta_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span> <span class="o">=</span> <span class="n">theta_abs</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INFO: theta_pos = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">wait_until_done</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">[</span><span class="s1">'moving_to_target'</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">report_position</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">[</span><span class="s1">'moving_to_target'</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s1">'Demo stage move (wait_until_done is True) complete'</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">msg</span><span class="p">);</span> <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+    <span class="nd">@QtCore</span><span class="o">.</span><span class="n">pyqtSlot</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sig_status_message</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'Stopped'</span><span class="p">)</span>
+
+<div class="viewcode-block" id="mesoSPIM_Stage.zero_axes">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_Stage.zero_axes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">zero_axes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">exec</span><span class="p">(</span><span class="s1">'self.int_'</span> <span class="o">+</span> <span class="n">axis</span> <span class="o">+</span> <span class="s1">'_pos_offset = -self.'</span> <span class="o">+</span> <span class="n">axis</span> <span class="o">+</span> <span class="s1">'_pos'</span><span class="p">)</span> <span class="c1"># update the position offset</span>
+            <span class="k">except</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Zeroing of axis: '</span><span class="p">,</span> <span class="n">axis</span><span class="p">,</span> <span class="s1">'failed'</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_Stage.unzero_axes">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_Stage.unzero_axes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">unzero_axes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">exec</span><span class="p">(</span><span class="s1">'self.int_'</span> <span class="o">+</span> <span class="n">axis</span> <span class="o">+</span> <span class="s1">'_pos_offset = 0'</span><span class="p">)</span> <span class="c1"># zero the position offset</span>
+            <span class="k">except</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Unzeroing of axis: '</span><span class="p">,</span> <span class="n">axis</span><span class="p">,</span> <span class="s1">'failed'</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_Stage.load_sample">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_Stage.load_sample">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'y_load_position'</span><span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_Stage.unload_sample">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_Stage.unload_sample">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">unload_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'y_unload_position'</span><span class="p">]</span>    </div>
+
+        
+<div class="viewcode-block" id="mesoSPIM_Stage.center_sample">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_Stage.center_sample">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">center_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="s1">'x_center_position'</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">x_center</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'x_center_position'</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">move_absolute</span><span class="p">({</span><span class="s1">'x_abs'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_center</span><span class="p">},</span> <span class="n">wait_until_done</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">use_internal_position</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">x_center</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s1">'Centering X position not defined in config file'</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">msg</span><span class="p">);</span> <span class="nb">print</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s1">'z_center_position'</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">z_center</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'z_center_position'</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">move_absolute</span><span class="p">({</span><span class="s1">'z_abs'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_center</span><span class="p">},</span> <span class="n">wait_until_done</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">use_internal_position</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">z_center</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s1">'Centering Z position not defined in config file'</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">msg</span><span class="p">);</span> <span class="nb">print</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="mesoSPIM_DemoStage">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_DemoStage">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">mesoSPIM_DemoStage</span><span class="p">(</span><span class="n">mesoSPIM_Stage</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">mesoSPIM_ASI_Tiger_Stage</span><span class="p">(</span><span class="n">mesoSPIM_Stage</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">'''</span>
+<span class="sd">    It is expected that the parent class has the following signals:</span>
+<span class="sd">        sig_move_relative = pyqtSignal(dict)</span>
+<span class="sd">        sig_move_relative_and_wait_until_done = pyqtSignal(dict)</span>
+<span class="sd">        sig_move_absolute = pyqtSignal(dict)</span>
+<span class="sd">        sig_move_absolute_and_wait_until_done = pyqtSignal(dict)</span>
+<span class="sd">        sig_zero = pyqtSignal(list)</span>
+<span class="sd">        sig_unzero = pyqtSignal(list)</span>
+<span class="sd">        sig_stop_movement = pyqtSignal()</span>
+
+<span class="sd">    Also contains a QTimer that regularily sends position updates, e.g</span>
+<span class="sd">    during the execution of movements.</span>
+<span class="sd">    '''</span>
+    <span class="n">sig_pause</span> <span class="o">=</span> <span class="n">QtCore</span><span class="o">.</span><span class="n">pyqtSignal</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parent</span> <span class="o">=</span> <span class="n">parent</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">state</span>  <span class="c1"># mesoSPIM_StateSingleton()</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.devices.stages.asi.asicontrol</span><span class="w"> </span><span class="kn">import</span> <span class="n">StageControlASITiger</span>
+<span class="w">        </span>
+<span class="w">        </span><span class="sd">''' Setting up the ASI stages '''</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">asi_parameters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">asi_parameters</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asi_parameters</span><span class="p">[</span><span class="s1">'stage_assignment'</span><span class="p">]</span> <span class="c1"># converts mesoSPIM stage to ASI stage designation</span>
+        <span class="c1"># self.ASI2mesoSPIMdict = {self.mesoSPIM2ASIdict[item] : item for item in self.mesoSPIM2ASIdict} # converts ASI stage designation to mesoSPIM</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">ttl_cards</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asi_parameters</span><span class="p">[</span><span class="s1">'ttl_cards'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span> <span class="o">=</span> <span class="n">StageControlASITiger</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">asi_parameters</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">sig_pause</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pause</span><span class="p">)</span>
+
+        <span class="k">assert</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="p">,</span> <span class="s1">'asi_parameters'</span><span class="p">),</span> <span class="s2">"Config file with stage 'TigerASI' must have 'asi_parameters' dict."</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ttl_motion_enabled_during_acq</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">asi_parameters</span><span class="p">[</span><span class="s1">'ttl_motion_enabled'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ttl_motion_currently_enabled</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">enable_ttl_motion</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">set_speed_from_config</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pos_timer</span><span class="o">.</span><span class="n">setInterval</span><span class="p">(</span><span class="mi">250</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'ASI stages initialized'</span><span class="p">)</span>
+        
+    <span class="k">def</span><span class="w"> </span><span class="fm">__del__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+        <span class="k">except</span><span class="p">:</span>
+            <span class="k">pass</span>
+
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage.set_speed_from_config">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage.set_speed_from_config">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_speed_from_config</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="p">,</span> <span class="s1">'asi_parameters'</span><span class="p">)</span> <span class="ow">and</span> <span class="s1">'speed'</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">asi_parameters</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="n">command</span> <span class="o">=</span> <span class="s1">'S'</span>
+            <span class="k">for</span> <span class="n">axis</span><span class="p">,</span> <span class="n">speed</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">asi_parameters</span><span class="p">[</span><span class="s1">'speed'</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">axis_in_config_check</span><span class="p">(</span><span class="n">axis</span><span class="p">):</span>
+                    <span class="n">command</span> <span class="o">+=</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">axis</span> <span class="o">+</span> <span class="s1">'='</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">speed</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Axis </span><span class="si">{</span><span class="n">axis</span><span class="si">}</span><span class="s1"> not in the axes list, check config file for ASI stages'</span><span class="p">)</span>
+            <span class="n">command</span> <span class="o">+=</span> <span class="s1">'</span><span class="se">\r</span><span class="s1">'</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">_send_command</span><span class="p">(</span><span class="n">command</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s1">'ascii'</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="s2">"INFO: 'speed' not found in config file, 'asi_parameters' dictionary, using default values."</span><span class="p">)</span></div>
+
+
+    <span class="nd">@QtCore</span><span class="o">.</span><span class="n">pyqtSlot</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pause</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">boolean</span><span class="p">):</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">[</span><span class="s1">'state'</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'run_selected_acquisition'</span> <span class="ow">or</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'run_acquisition_list'</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sig_pause</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="n">boolean</span><span class="p">)</span>
+
+    <span class="nd">@QtCore</span><span class="o">.</span><span class="n">pyqtSlot</span><span class="p">(</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">log_slice</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dictionary</span><span class="p">):</span>
+        <span class="nb">slice</span> <span class="o">=</span> <span class="n">dictionary</span><span class="p">[</span><span class="s1">'current_image_in_acq'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">current_z_slice</span> <span class="o">=</span> <span class="nb">slice</span>
+
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage.report_position">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage.report_position">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">report_position</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">position_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">read_position</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">position_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span> <span class="o">=</span> <span class="n">position_dict</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'x'</span><span class="p">]]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">=</span> <span class="n">position_dict</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'y'</span><span class="p">]]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span> <span class="o">=</span> <span class="n">position_dict</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'z'</span><span class="p">]]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span> <span class="o">=</span> <span class="n">position_dict</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'f'</span><span class="p">]]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span> <span class="o">=</span> <span class="n">position_dict</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'theta'</span><span class="p">]]</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">create_position_dict</span><span class="p">()</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos_offset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos_offset</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">create_internal_position_dict</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sig_position</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">int_position_dict</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage.move_relative">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage.move_relative">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_relative</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sdict</span><span class="p">,</span> <span class="n">wait_until_done</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">''' ASI move relative method</span>
+<span class="sd">        Lots of implementation details in here, should be replaced by a facade</span>
+<span class="sd">        '''</span>
+        <span class="n">motion_dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">ttl_motion_currently_enabled</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s1">'x_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+                <span class="n">x_rel</span> <span class="o">=</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'x_rel'</span><span class="p">]</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_min</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_pos</span> <span class="o">+</span> <span class="n">x_rel</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_max</span><span class="p">:</span>
+                    <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'x'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">x_rel</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">sig_status_message</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'Relative movement stopped: X Motion limit would be reached!'</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="s1">'y_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+                <span class="n">y_rel</span> <span class="o">=</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'y_rel'</span><span class="p">]</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_min</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_pos</span> <span class="o">+</span> <span class="n">y_rel</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_max</span><span class="p">:</span>
+                    <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'y'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">y_rel</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">sig_status_message</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'Relative movement stopped: Y Motion limit would be reached!'</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="s1">'z_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+                <span class="n">z_rel</span> <span class="o">=</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'z_rel'</span><span class="p">]</span>
+                <span class="nb">print</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Z LIMIT DEBUG: z_pos=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span><span class="si">}</span><span class="s2">, "</span>
+                    <span class="sa">f</span><span class="s2">"z_rel=</span><span class="si">{</span><span class="n">z_rel</span><span class="si">}</span><span class="s2">, "</span>
+                    <span class="sa">f</span><span class="s2">"target=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">z_rel</span><span class="si">}</span><span class="s2">, "</span>
+                    <span class="sa">f</span><span class="s2">"z_min=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">z_min</span><span class="si">}</span><span class="s2">, "</span>
+                    <span class="sa">f</span><span class="s2">"z_max=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">z_max</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_min</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_pos</span> <span class="o">+</span> <span class="n">z_rel</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_max</span><span class="p">:</span>
+                    <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'z'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">z_rel</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">sig_status_message</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'Relative movement stopped: z Motion limit would be reached!'</span><span class="p">)</span>
+            
+            <span class="k">if</span> <span class="s1">'theta_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+                <span class="n">theta_rel</span> <span class="o">=</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'theta_rel'</span><span class="p">]</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_min</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_pos</span> <span class="o">+</span> <span class="n">theta_rel</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_max</span><span class="p">:</span>
+<span class="w">                    </span><span class="sd">''' 1° equals 1000 cts'''</span>
+                    <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'theta'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">theta_rel</span><span class="p">)</span><span class="o">*</span><span class="mi">10</span><span class="p">)</span><span class="o">/</span><span class="mi">10</span><span class="p">})</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">sig_status_message</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'Relative movement stopped: theta Motion limit would be reached!'</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="s1">'f_rel'</span> <span class="ow">in</span> <span class="n">sdict</span><span class="p">:</span>
+                <span class="n">f_rel</span> <span class="o">=</span> <span class="n">sdict</span><span class="p">[</span><span class="s1">'f_rel'</span><span class="p">]</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_min</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_pos</span> <span class="o">+</span> <span class="n">f_rel</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_max</span><span class="p">:</span>
+                    <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'f'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">f_rel</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">sig_status_message</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'Relative movement stopped: f Motion limit would be reached!'</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">motion_dict</span> <span class="o">!=</span> <span class="p">{}:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">move_relative</span><span class="p">(</span><span class="n">motion_dict</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">wait_until_done</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">wait_until_done</span><span class="p">()</span></div>
+
+    
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage.move_absolute">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage.move_absolute">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_absolute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">wait_until_done</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">use_internal_position</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">'''</span>
+<span class="sd">        ASI move absolute method</span>
+
+<span class="sd">        Lots of implementation details in here, should be replaced by a facade</span>
+<span class="sd">        '''</span>
+        <span class="k">if</span> <span class="n">use_internal_position</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">x_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_x_pos_offset</span>
+            <span class="n">y_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_y_pos_offset</span>
+            <span class="n">z_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_z_pos_offset</span>
+            <span class="n">f_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_f_pos_offset</span>
+            <span class="n">theta_offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">int_theta_pos_offset</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">x_offset</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">y_offset</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">z_offset</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">f_offset</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">theta_offset</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">motion_dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="s1">'x_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">x_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'x_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">x_offset</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_min</span> <span class="o">&lt;</span> <span class="n">x_abs</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">x_max</span><span class="p">:</span>
+                <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'x'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">x_abs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The x-move is outside of min-max range, check your config file, 'x_min' and 'x_max'."</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'y_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">y_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'y_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">y_offset</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_min</span> <span class="o">&lt;</span> <span class="n">y_abs</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">y_max</span><span class="p">:</span>
+                <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'y'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">y_abs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The y-move is outside of min-max range, check your config file, 'y_min' and 'y_max'."</span><span class="p">)</span>
+                    
+        <span class="k">if</span> <span class="s1">'z_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">z_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'z_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">z_offset</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_min</span> <span class="o">&lt;</span> <span class="n">z_abs</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_max</span><span class="p">:</span>
+                <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'z'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">z_abs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The z-move is outside of min-max range, check your config file, 'z_min' and 'z_max'."</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'f_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">f_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'f_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">f_offset</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_min</span> <span class="o">&lt;</span> <span class="n">f_abs</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_max</span><span class="p">:</span>
+                <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'f'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">f_abs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The f-move is outside of min-max range, check your config file, 'f_min' and 'f_max'."</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'theta_abs'</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="n">theta_abs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="s1">'theta_abs'</span><span class="p">]</span> <span class="o">-</span> <span class="n">theta_offset</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_min</span> <span class="o">&lt;</span> <span class="n">theta_abs</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta_max</span><span class="p">:</span>
+<span class="w">                </span><span class="sd">''' 1° equals 1000 cts'''</span>
+                <span class="n">motion_dict</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="bp">self</span><span class="o">.</span><span class="n">mesoSPIM2ASIdict</span><span class="p">[</span><span class="s1">'theta'</span><span class="p">]</span> <span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">theta_abs</span><span class="p">)</span><span class="o">*</span><span class="mi">10</span><span class="p">)</span><span class="o">/</span><span class="mi">10</span><span class="p">})</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The theta-move is outside of min-max range, check your config file, 'theta_min' and 'theta_max'."</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">motion_dict</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">move_absolute</span><span class="p">(</span><span class="n">motion_dict</span><span class="p">)</span>
+        
+        <span class="k">if</span> <span class="n">wait_until_done</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">wait_until_done</span><span class="p">()</span></div>
+
+        
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage.stop">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage.stop">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage.load_sample">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage.load_sample">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">y_abs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'y_load_position'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">move_absolute</span><span class="p">({</span><span class="s1">'y_abs'</span><span class="p">:</span><span class="nb">round</span><span class="p">(</span><span class="n">y_abs</span><span class="p">)})</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage.unload_sample">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage.unload_sample">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">unload_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">y_abs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cfg</span><span class="o">.</span><span class="n">stage_parameters</span><span class="p">[</span><span class="s1">'y_unload_position'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">move_absolute</span><span class="p">({</span><span class="s1">'y_abs'</span><span class="p">:</span><span class="nb">round</span><span class="p">(</span><span class="n">y_abs</span><span class="p">)})</span></div>
+
+
+<div class="viewcode-block" id="mesoSPIM_ASI_Tiger_Stage.enable_ttl_motion">
+<a class="viewcode-back" href="../../../api/mesoSPIM.src.html#mesoSPIM.src.mesoSPIM_Stages.mesoSPIM_ASI_Tiger_Stage.enable_ttl_motion">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">enable_ttl_motion</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">boolean</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ttl_motion_enabled_during_acq</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">asi_stages</span><span class="o">.</span><span class="n">enable_ttl_mode</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ttl_cards</span><span class="p">,</span> <span class="n">boolean</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">ttl_motion_currently_enabled</span> <span class="o">=</span> <span class="n">boolean</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'TTL Motion currently enabled: '</span><span class="o">+</span><span class="nb">str</span><span class="p">(</span><span class="n">boolean</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">[</span><span class="s1">'ttl_movement_enabled_during_acq'</span><span class="p">]</span> <span class="o">=</span> <span class="n">boolean</span></div>
+</div>
+
+        
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright mesoSPIM team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
